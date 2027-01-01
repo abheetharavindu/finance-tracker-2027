@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Debt-Free Tracker | Abheetha</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Inter', sans-serif; background: #F4F7FB; color: #0B1F3A; }
+  </style>
+</head>
+<body class="min-h-screen pb-16">
+
+  <!-- Top Navigation -->
+  <header class="bg-[#0B1F3A] text-white sticky top-0 z-20 shadow">
+    <div class="max-w-6xl mx-auto px-4 py-4 flex items-center justify-between">
+      <div>
+        <h1 class="text-lg font-bold tracking-tight">Debt-Free & Daily Discipline</h1>
+        <p class="text-xs text-slate-300">Monthly Salary: LKR 138,000 • Target: Zero Revolving Debt</p>
+      </div>
+      <button onclick="exportForAI()" class="bg-[#12B5A6] hover:bg-[#0e968a] text-white text-xs font-semibold px-3 py-2 rounded-lg transition">
+        Copy Summary for AI
+      </button>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-4 mt-6 space-y-6">
+
+    <!-- KPI Cards -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-100">
+        <p class="text-xs text-slate-500 font-medium">Cash in Hand (Remaining)</p>
+        <p id="kpiCash" class="text-xl font-bold text-[#0B1F3A] mt-1">LKR 85,000</p>
+        <span class="text-[11px] text-[#12B5A6] font-medium">After 15k Ranara + 11k CC</span>
+      </div>
+      <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-100">
+        <p class="text-xs text-slate-500 font-medium">Total Debt Principal</p>
+        <p id="kpiDebt" class="text-xl font-bold text-rose-600 mt-1">LKR 0</p>
+        <span class="text-[11px] text-slate-400">Card + 8 Pawn Tickets</span>
+      </div>
+      <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-100">
+        <p class="text-xs text-slate-500 font-medium">Est. Monthly Interest</p>
+        <p id="kpiInterest" class="text-xl font-bold text-[#E68A00] mt-1">LKR 0</p>
+        <span class="text-[11px] text-slate-400">Cost of carrying debt</span>
+      </div>
+      <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-100">
+        <p class="text-xs text-slate-500 font-medium">Card Limit Remaining</p>
+        <p id="kpiCardAvail" class="text-xl font-bold text-[#0F75BC] mt-1">LKR 35,359</p>
+        <span class="text-[11px] text-rose-500 font-medium">Do NOT swipe!</span>
+      </div>
+    </section>
+
+    <!-- Charts Section -->
+    <section class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-100">
+        <h2 class="text-sm font-bold text-[#0B1F3A] mb-3">Debt Breakdown by Provider</h2>
+        <div class="h-64 flex justify-center">
+          <canvas id="debtChart"></canvas>
+        </div>
+      </div>
+      <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-100">
+        <h2 class="text-sm font-bold text-[#0B1F3A] mb-3">Monthly Interest Drain (LKR)</h2>
+        <div class="h-64">
+          <canvas id="interestChart"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- Quick Daily Logger -->
+    <section class="bg-white p-5 rounded-xl shadow-sm border border-slate-100">
+      <h2 class="text-sm font-bold text-[#0B1F3A] mb-4">Quick Daily Log (Saved Locally)</h2>
+      <form id="logForm" class="grid grid-cols-1 md:grid-cols-6 gap-3">
+        <input type="date" id="txDate" required class="border rounded-lg px-3 py-2 text-sm" />
+        <select id="txType" class="border rounded-lg px-3 py-2 text-sm">
+          <option value="expense">Expense</option>
+          <option value="debt_pay">Debt Payment</option>
+          <option value="income">Income</option>
+        </select>
+        <select id="txCategory" class="border rounded-lg px-3 py-2 text-sm">
+          <option>Food / Groceries</option>
+          <option>Bike / Travel</option>
+          <option>Kids / School</option>
+          <option>Interest / Pawn</option>
+          <option>Credit Card</option>
+          <option>Other</option>
+        </select>
+        <select id="txMethod" class="border rounded-lg px-3 py-2 text-sm">
+          <option value="cash">Cash</option>
+          <option value="bank">Bank Transfer</option>
+          <option value="card">Credit Card (!)</option>
+        </select>
+        <input type="number" id="txAmount" placeholder="Amount (LKR)" required class="border rounded-lg px-3 py-2 text-sm" />
+        <button type="submit" class="bg-[#24559A] hover:bg-[#17345C] text-white font-semibold rounded-lg px-4 py-2 text-sm transition">
+          + Add Entry
+        </button>
+      </form>
+      <div id="ccWarning" class="hidden mt-3 text-xs bg-rose-50 text-rose-700 px-3 py-2 rounded-lg border border-rose-200 font-medium">
+        Warning: Credit Card spending triggers 2.33%/month revolving interest. Use Cash whenever possible.
+      </div>
+      <div id="txList" class="mt-4 divide-y divide-slate-100 text-sm"></div>
+    </section>
+
+    <!-- Liabilities Table -->
+    <section class="bg-white rounded-xl shadow-sm border border-slate-100 overflow-hidden">
+      <div class="p-5 border-b border-slate-100 flex justify-between items-center">
+        <h2 class="text-sm font-bold text-[#0B1F3A]">All Active Liabilities & Priority Order</h2>
+        <span class="text-xs text-slate-500">Sorted by Interest Rate (Highest First)</span>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse text-sm">
+          <thead class="bg-slate-50 text-slate-500 text-xs uppercase">
+            <tr>
+              <th class="px-4 py-3">Provider & Item</th>
+              <th class="px-4 py-3">Ticket / Ref</th>
+              <th class="px-4 py-3 text-right">Principal (LKR)</th>
+              <th class="px-4 py-3 text-right">Rate / Mo</th>
+              <th class="px-4 py-3 text-right">Est. Monthly Int.</th>
+              <th class="px-4 py-3">Expire / Due</th>
+            </tr>
+          </thead>
+          <tbody id="liabilitiesBody" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
+    </section>
+
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
